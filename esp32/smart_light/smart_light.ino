@@ -6,6 +6,7 @@
 
 Preferences prefs;
 WiFiClientSecure secureClient;
+HTTPClient http;  // global: connection khula rehta hai
 String ssid, pass, url, key;
 int relayPin;
 unsigned long lastPoll = 0;
@@ -14,15 +15,17 @@ void setupRelay(int pin) {
   relayPin = pin;
   digitalWrite(pin, HIGH);  // OFF (active LOW relay)
   pinMode(pin, OUTPUT);
+  digitalWrite(pin, HIGH);
 }
 
 bool poll() {
-  HTTPClient http;
-  http.setTimeout(5000);
+  http.setReuse(true);
+  http.setTimeout(12000);
   String full = url + "/api/device";
   if (full.startsWith("https")) http.begin(secureClient, full);
   else http.begin(full);
   http.addHeader("x-device-key", key);
+  http.addHeader("x-state", digitalRead(relayPin) == LOW ? "1" : "0");
   int code = http.GET();
   if (code == 200) {
     String state = http.getString();
@@ -79,6 +82,7 @@ void handleSerial() {
   prefs.putString("key", key);
   prefs.putInt("pin", relayPin);
 
+  http.end();
   secureClient.stop();
   Serial.println(poll() ? "SL:SERVER_OK" : "SL:SERVER_FAIL");
 }
@@ -93,12 +97,13 @@ void setup() {
   key = prefs.getString("key", "");
   secureClient.setInsecure();  // encrypted, par certificate verify nahi hota
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
   if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());
 }
 
 void loop() {
   if (Serial.available()) handleSerial();
-  if (millis() - lastPoll >= 2000 && WiFi.status() == WL_CONNECTED && url.length()) {
+  if (millis() - lastPoll >= 100 && WiFi.status() == WL_CONNECTED && url.length()) {
     poll();
     lastPoll = millis();
   }

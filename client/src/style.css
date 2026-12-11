@@ -30,3 +30,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 a { color: #ffd166; }
 summary { cursor: pointer; padding: 12px 0; }
 .row button { white-space: normal; }
+.center { justify-content: center; grid-column: 1 / -1; margin: 0; }
+button[aria-pressed="true"] { background: #ffd166; border-color: #ffd166; color: #14213d; }
+.item { justify-content: space-between; border-top: 1px solid #33426b; padding-top: 10px; }
+.grid > .panel:first-child { grid-column: auto; text-align: left; }

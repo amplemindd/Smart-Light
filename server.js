@@ -8,7 +8,16 @@ const DIST = path.join(__dirname, "client", "dist");
 
 let db = { on: false, schedules: [], timer: null };
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA, "utf8")) }; } catch {}
-const save = () => fs.writeFileSync(DATA, JSON.stringify(db, null, 2));
+let waiters = [];
+function reply(res) {
+  lastSeen = Date.now();
+  res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+  res.end(db.on ? "1" : "0");
+}
+function save() {
+  fs.writeFileSync(DATA, JSON.stringify(db, null, 2));
+  waiters.splice(0).forEach((w) => { clearTimeout(w.timeout); reply(w.res); });
+}
 let lastSeen = 0;
 
 const status = () => ({ ...db, online: Date.now() - lastSeen < 15000, now: Date.now() });
@@ -31,8 +40,12 @@ async function api(req, res, url) {
   // ESP32 yahan se har second state leta hai
   if (url === "/api/device") {
     lastSeen = Date.now();
-    res.writeHead(200, { "Content-Type": "text/plain" });
-    return res.end(db.on ? "1" : "0");
+    if (req.headers["x-state"] !== (db.on ? "1" : "0")) return reply(res);
+    // State same hai: badlaav tak request rok kar rakho (max 8 sec)
+    const w = { res };
+    w.timeout = setTimeout(() => { waiters = waiters.filter((x) => x !== w); reply(res); }, 8000);
+    waiters.push(w);
+    return;
   }
   if (req.headers["x-password"] !== config.PASSWORD) return send(res, 401, { error: "Galat password" });
 
@@ -59,7 +72,7 @@ async function api(req, res, url) {
   send(res, 200, status());
 }
 
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 
 http.createServer((req, res) => {
   const url = req.url.split("?")[0];
@@ -72,3 +85,18 @@ http.createServer((req, res) => {
     res.end(data);
   });
 }).listen(config.PORT, "0.0.0.0", () => console.log(`Server: http://localhost:${config.PORT}`));
+
+// Timer aur roz ka schedule (India time)
+let lastMinute = "";
+setInterval(() => {
+  if (db.timer && Date.now() >= db.timer.at) {
+    db.on = db.timer.on;
+    db.timer = null;
+    save();
+  }
+  const hm = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  if (hm === lastMinute) return;
+  lastMinute = hm;
+  const due = db.schedules.filter((x) => x.time === hm);
+  if (due.length) { db.on = due[due.length - 1].on; save(); }
+}, 1000);

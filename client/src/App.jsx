@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Setup from "./Setup.jsx";
+import Timing from "./Timing.jsx";
 
 export default function App() {
   const [password, setPassword] = useState(localStorage.getItem("pw") || "");
@@ -7,6 +8,13 @@ export default function App() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("light");
+  const [installer, setInstaller] = useState(null);
+
+  useEffect(() => {
+    const ready = (e) => { e.preventDefault(); setInstaller(e); };
+    window.addEventListener("beforeinstallprompt", ready);
+    return () => window.removeEventListener("beforeinstallprompt", ready);
+  }, []);
 
   const call = useCallback(async (url, method = "GET", body) => {
     try {
@@ -47,14 +55,17 @@ export default function App() {
       <h1>Smart Light</h1>
       <p className={data.online ? "status online" : "status"}>{data.online ? "ESP32 online hai" : "ESP32 offline hai"}</p>
       <nav>
-        {[["light", "Light"], ["code", "Code badlein"]].map(([id, name]) => (
+        {[["light", "Light"], ["timing", "Timing"], ["code", "Code badlein"]].map(([id, name]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>
         ))}
       </nav>
-      {tab === "code" ? <Setup /> : (
-        <button className="bulb" onClick={() => call("/api/light", "POST", { on: !data.on })}>{data.on ? "ON" : "OFF"}</button>
+      {tab === "code" && <Setup />}
+      {tab === "timing" && <Timing data={data} call={call} />}
+      {tab === "light" && (
+        <button className="bulb" onClick={() => { const on = !data.on; setData({ ...data, on }); call("/api/light", "POST", { on }); }}>{data.on ? "ON" : "OFF"}</button>
       )}
       <p className="error">{error}</p>
+      {installer && <button className="primary" onClick={() => { installer.prompt(); setInstaller(null); }}>App install karein</button>}
     </main>
   );
 }
