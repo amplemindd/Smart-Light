@@ -6,7 +6,7 @@ const MESSAGES = {
   WIFI_OK: "WiFi connect ho gaya",
   WIFI_FAIL: "WiFi connect nahi hua. Naam aur password check karein.",
   SERVER_OK: "Server se connection ho gaya. Ab Control tab se light chalayein.",
-  SERVER_FAIL: "Server se connection nahi hua. Device key aur server address check karein.",
+  SERVER_FAIL: "Server se connection nahi hua. Server address check karein.",
   SCAN_DONE: "Scan poora hua. WiFi naam wale box se chunein.",
 };
 
@@ -15,7 +15,7 @@ export default function Setup() {
   const [networks, setNetworks] = useState([]);
   const [log, setLog] = useState([]);
   const [show, setShow] = useState(false);
-  const [form, setForm] = useState({ ssid: "", pass: "", url: window.location.origin, key: "", pin: "5" });
+  const [form, setForm] = useState({ ssid: "", pass: "", url: window.location.origin, pin: "5" });
   const port = useRef(null);
   const reader = useRef(null);
 
@@ -81,13 +81,12 @@ export default function Setup() {
       <details>
       <summary>WiFi settings (sirf pehli baar ya WiFi badalne par)</summary>
       <button className="primary" onClick={connect} disabled={connected}>{connected ? "USB connected" : "ESP32 connect karein"}</button>
-      <form onSubmit={(e) => { e.preventDefault(); send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), form.key.trim(), form.pin].join("\t")); }}>
+      <form onSubmit={(e) => { e.preventDefault(); send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), "", form.pin].join("\t")); }}>
         <label>WiFi naam (2.4 GHz)<input list="nets" required {...field("ssid")} /></label>
         <datalist id="nets">{networks.map((n) => <option key={n} value={n} />)}</datalist>
         <button type="button" disabled={!connected} onClick={() => { say("WiFi scan ho raha hai…"); send("SCAN"); }}>WiFi scan karein</button>
         <label>WiFi password<input type={show ? "text" : "password"} {...field("pass")} /></label>
         <label className="check"><input type="checkbox" checked={show} onChange={() => setShow(!show)} />Password dikhayein</label>
-        <label>Device key (GoDaddy wali)<input required {...field("key")} /></label>
         <label>Server address<input type="url" required {...field("url")} /></label>
         <label>Relay pin
           <select {...field("pin")}>{[4, 5, 18, 19, 21, 22, 23].map((p) => <option key={p} value={p}>GPIO {p}</option>)}</select>

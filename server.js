@@ -30,7 +30,6 @@ function readBody(req) {
 async function api(req, res, url) {
   // ESP32 yahan se har second state leta hai
   if (url === "/api/device") {
-    if (req.headers["x-device-key"] !== config.DEVICE_KEY) return send(res, 401, {});
     lastSeen = Date.now();
     res.writeHead(200, { "Content-Type": "text/plain" });
     return res.end(db.on ? "1" : "0");
