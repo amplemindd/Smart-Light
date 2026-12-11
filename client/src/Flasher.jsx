@@ -5,17 +5,25 @@ export default function Flasher() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function flash() {
+  async function flash(file) {
     let transport;
     setBusy(true);
     try {
       const port = await navigator.serial.requestPort();
-      const res = await fetch("/firmware.bin");
+      const res = file || (await fetch("/firmware.bin"));
       const bytes = new Uint8Array(await res.arrayBuffer());
-      // Asli ESP32 image me 0x1000 par 0xE9 hota hai
-      if (!res.ok || bytes[0x1000] !== 0xe9) throw new Error("Firmware abhi bana nahi hai. GitHub Actions me hara tick aane ke baad GoDaddy me Update Preview dabayein.");
-      let data = "";
-      for (let i = 0; i < bytes.length; i += 0x8000) data += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      // Poori (merged) file me 0x1000 par, sirf app file me shuru me 0xE9 hota hai
+      const merged = bytes[0x1000] === 0xe9;
+      if (!merged && !(file && bytes[0] === 0xe9 && bytes.length > 100000)) throw new Error("Ye sahi ESP32 .bin file nahi hai.");
+      const text = (part) => {
+        let out = "";
+        for (let i = 0; i < part.length; i += 0x8000) out += String.fromCharCode(...part.subarray(i, i + 0x8000));
+        return out;
+      };
+      // 0x9000-0xE000 chhod dete hain taaki saved WiFi na mite
+      const fileArray = merged
+        ? [{ data: text(bytes.subarray(0, 0x9000)), address: 0 }, { data: text(bytes.subarray(0xe000)), address: 0xe000 }]
+        : [{ data: text(bytes), address: 0x10000 }];
 
       setMessage("ESP32 se jud raha hai… atke to board ka BOOT button daba kar rakhein.");
       transport = new Transport(port, true);
@@ -23,7 +31,7 @@ export default function Flasher() {
       await loader.main();
       if (loader.chip.CHIP_NAME !== "ESP32") throw new Error("Ye firmware sirf normal ESP32 board ke liye hai.");
       await loader.writeFlash({
-        fileArray: [{ data, address: 0 }],
+        fileArray,
         flashSize: "keep", flashMode: "keep", flashFreq: "keep",
         eraseAll: false, compress: true,
         reportProgress: (_, done, total) => setMessage(`Code upload ho raha hai: ${Math.round((done / total) * 100)}%`),
@@ -31,7 +39,7 @@ export default function Flasher() {
       await transport.setRTS(true);
       await new Promise((r) => setTimeout(r, 100));
       await transport.setRTS(false);
-      setMessage("Code upload ho gaya. Ab step 2 karein.");
+      setMessage("Code upload ho gaya.");
     } catch (e) {
       setMessage("Upload nahi hua: " + e.message);
     } finally {
@@ -42,10 +50,15 @@ export default function Flasher() {
 
   return (
     <>
-      <h2>Step 1: ESP32 me code daalein</h2>
-      <button className="primary" onClick={flash} disabled={busy}>Code upload karein</button>
+      <h2>ESP32 me code daalein (USB)</h2>
+      <div className="row">
+        <button className="primary" onClick={() => flash()} disabled={busy}>Website wala code upload karein</button>
+        <a href="https://github.com/amplemindd/Smart-Light/edit/main/esp32/smart_light/smart_light.ino" target="_blank" rel="noreferrer">Code badlein (GitHub)</a>
+      </div>
+      <label>Ya apni .bin file chunein
+        <input type="file" accept=".bin" disabled={busy} onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) flash(f); }} />
+      </label>
       <p aria-live="polite">{message}</p>
-      <h2>Step 2: WiFi set karein</h2>
     </>
   );
 }

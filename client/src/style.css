@@ -27,3 +27,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 .lit .bulb { background: #ffd166; color: #14213d; box-shadow: 0 0 60px #ffd166; }
 .error { color: #ff9b9b; }
 .log { padding-left: 18px; line-height: 1.6; }
+a { color: #ffd166; }
+summary { cursor: pointer; padding: 12px 0; }
+.row button { white-space: normal; }

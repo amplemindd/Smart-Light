@@ -78,6 +78,8 @@ export default function Setup() {
   return (
     <section className="panel">
       <Flasher />
+      <details>
+      <summary>WiFi settings (sirf pehli baar ya WiFi badalne par)</summary>
       <button className="primary" onClick={connect} disabled={connected}>{connected ? "USB connected" : "ESP32 connect karein"}</button>
       <form onSubmit={(e) => { e.preventDefault(); send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), form.key.trim(), form.pin].join("\t")); }}>
         <label>WiFi naam (2.4 GHz)<input list="nets" required {...field("ssid")} /></label>
@@ -93,6 +95,7 @@ export default function Setup() {
         <button className="primary" disabled={!connected}>Save aur check karein</button>
       </form>
       <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      </details>
     </section>
   );
 }

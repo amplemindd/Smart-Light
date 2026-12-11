@@ -73,19 +73,3 @@ http.createServer((req, res) => {
     res.end(data);
   });
 }).listen(config.PORT, "0.0.0.0", () => console.log(`Server: http://localhost:${config.PORT}`));
-
-// Timer aur daily schedule
-let lastMinute = "";
-setInterval(() => {
-  if (db.timer && Date.now() >= db.timer.at) {
-    db.on = db.timer.on;
-    db.timer = null;
-    save();
-  }
-  // GoDaddy server ka timezone alag ho sakta hai, isliye India time
-  const hm = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  if (hm === lastMinute) return;
-  lastMinute = hm;
-  const due = db.schedules.filter((s) => s.time === hm);
-  if (due.length) { db.on = due[due.length - 1].on; save(); }
-}, 1000);
