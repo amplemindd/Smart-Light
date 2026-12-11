@@ -37,17 +37,17 @@ function readBody(req) {
 }
 
 async function api(req, res, url) {
-  // ESP32 yahan se har second state leta hai
+  // The ESP32 polls here for the current state
   if (url === "/api/device") {
     lastSeen = Date.now();
     if (req.headers["x-state"] !== (db.on ? "1" : "0")) return reply(res);
-    // State same hai: badlaav tak request rok kar rakho (max 8 sec)
+    // State unchanged: hold the request until it changes (max 8 sec)
     const w = { res };
     w.timeout = setTimeout(() => { waiters = waiters.filter((x) => x !== w); reply(res); }, 8000);
     waiters.push(w);
     return;
   }
-  if (req.headers["x-password"] !== config.PASSWORD) return send(res, 401, { error: "Galat password" });
+  if (req.headers["x-password"] !== config.PASSWORD) return send(res, 401, { error: "Incorrect password" });
 
   const route = req.method + " " + url;
   const body = req.method === "POST" ? await readBody(req) : {};
@@ -60,9 +60,9 @@ async function api(req, res, url) {
     const min = Number(body.minutes);
     if (body.minutes === 0) db.timer = null;
     else if (min >= 1 && min <= 1440) db.timer = { at: Date.now() + min * 60000, on: body.on === true };
-    else return send(res, 400, { error: "1 se 1440 minute daalein" });
+    else return send(res, 400, { error: "Enter 1 to 1440 minutes" });
   } else if (route === "POST /api/schedules") {
-    if (!isTime(body.time)) return send(res, 400, { error: "Time sahi daalein" });
+    if (!isTime(body.time)) return send(res, 400, { error: "Enter a valid time" });
     db.schedules.push({ id: Date.now(), time: body.time, on: body.on === true });
   } else if (req.method === "DELETE" && url.startsWith("/api/schedules/")) {
     db.schedules = db.schedules.filter((s) => String(s.id) !== url.split("/").pop());
@@ -80,13 +80,13 @@ http.createServer((req, res) => {
   let file = path.join(DIST, url === "/" ? "index.html" : url);
   if (!file.startsWith(DIST + path.sep)) file = path.join(DIST, "index.html");
   fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); return res.end("Not found. Pehle 'npm run build' chalayein."); }
+    if (err) { res.writeHead(404); return res.end("Not found. Run 'npm run build' first."); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
     res.end(data);
   });
 }).listen(config.PORT, "0.0.0.0", () => console.log(`Server: http://localhost:${config.PORT}`));
 
-// Timer aur roz ka schedule (India time)
+// Timer and daily schedule (India time)
 let lastMinute = "";
 setInterval(() => {
   if (db.timer && Date.now() >= db.timer.at) {

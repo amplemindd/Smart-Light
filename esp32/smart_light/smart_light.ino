@@ -1,4 +1,4 @@
-// Isme kuch edit nahi karna. WiFi, key aur pin website se set hote hain.
+// Nothing to edit here. WiFi, key and pin are set from the website.
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -6,7 +6,7 @@
 
 Preferences prefs;
 WiFiClientSecure secureClient;
-HTTPClient http;  // global: connection khula rehta hai
+HTTPClient http;  // global: keeps the connection open
 String ssid, pass, url, key;
 int relayPin;
 unsigned long lastPoll = 0;
@@ -68,7 +68,7 @@ void handleSerial() {
   Serial.println("SL:CONNECTING");
   if (!joinWifi(part[0], part[1])) {
     Serial.println("SL:WIFI_FAIL");
-    if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());  // purana WiFi
+    if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());  // previous WiFi
     return;
   }
   Serial.println("SL:WIFI_OK");
@@ -95,7 +95,7 @@ void setup() {
   pass = prefs.getString("pass", "");
   url = prefs.getString("url", "");
   key = prefs.getString("key", "");
-  secureClient.setInsecure();  // encrypted, par certificate verify nahi hota
+  secureClient.setInsecure();  // encrypted, but the certificate is not verified
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());

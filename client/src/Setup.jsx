@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import Flasher from "./Flasher.jsx";
 
 const MESSAGES = {
-  CONNECTING: "WiFi se connect ho raha hai…",
-  WIFI_OK: "WiFi connect ho gaya",
-  WIFI_FAIL: "WiFi connect nahi hua. Naam aur password check karein.",
-  SERVER_OK: "Server se connection ho gaya. Ab Control tab se light chalayein.",
-  SERVER_FAIL: "Server se connection nahi hua. Server address check karein.",
-  SCAN_DONE: "Scan poora hua. WiFi naam wale box se chunein.",
+  CONNECTING: "Connecting to WiFi…",
+  WIFI_OK: "WiFi connected",
+  WIFI_FAIL: "Could not connect to WiFi. Check the name and password.",
+  SERVER_OK: "Connected to the server. You can now control the light from the Light tab.",
+  SERVER_FAIL: "Could not connect to the server. Check the server address.",
+  SCAN_DONE: "Scan complete. Pick a network from the WiFi name box.",
 };
 
 export default function Setup() {
@@ -41,7 +41,7 @@ export default function Setup() {
         }
       }
     } catch {
-      say("USB connection toot gaya. Page refresh karke dobara connect karein.");
+      say("USB connection lost. Refresh the page and connect again.");
       setConnected(false);
     } finally {
       reader.current.releaseLock();
@@ -54,10 +54,10 @@ export default function Setup() {
       await port.current.open({ baudRate: 115200 });
       await port.current.setSignals({ dataTerminalReady: false, requestToSend: false });
       setConnected(true);
-      say("ESP32 USB se jud gaya. 2 second rukkar aage badhein.");
+      say("ESP32 connected over USB. Wait 2 seconds, then continue.");
       listen();
     } catch {
-      say("USB port nahi khula. Arduino Serial Monitor band karke dobara try karein.");
+      say("Could not open the USB port. Close Arduino Serial Monitor and try again.");
     }
   }
 
@@ -72,26 +72,26 @@ export default function Setup() {
   }, []);
 
   if (!navigator.serial) {
-    return <section className="panel"><p>WiFi setup ke liye laptop ya computer par Chrome ya Edge kholein, aur ESP32 ko USB cable se jodein.</p></section>;
+    return <section className="panel"><p>For WiFi setup, open Chrome or Edge on a laptop or computer and connect the ESP32 with a USB cable.</p></section>;
   }
 
   return (
     <section className="panel">
       <Flasher />
       <details>
-      <summary>WiFi settings (sirf pehli baar ya WiFi badalne par)</summary>
-      <button className="primary" onClick={connect} disabled={connected}>{connected ? "USB connected" : "ESP32 connect karein"}</button>
+      <summary>WiFi settings (only for first-time setup or when changing WiFi)</summary>
+      <button className="primary" onClick={connect} disabled={connected}>{connected ? "USB connected" : "Connect ESP32"}</button>
       <form onSubmit={(e) => { e.preventDefault(); send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), "", form.pin].join("\t")); }}>
-        <label>WiFi naam (2.4 GHz)<input list="nets" required {...field("ssid")} /></label>
+        <label>WiFi name (2.4 GHz)<input list="nets" required {...field("ssid")} /></label>
         <datalist id="nets">{networks.map((n) => <option key={n} value={n} />)}</datalist>
-        <button type="button" disabled={!connected} onClick={() => { say("WiFi scan ho raha hai…"); send("SCAN"); }}>WiFi scan karein</button>
+        <button type="button" disabled={!connected} onClick={() => { say("Scanning for WiFi…"); send("SCAN"); }}>Scan WiFi</button>
         <label>WiFi password<input type={show ? "text" : "password"} {...field("pass")} /></label>
-        <label className="check"><input type="checkbox" checked={show} onChange={() => setShow(!show)} />Password dikhayein</label>
+        <label className="check"><input type="checkbox" checked={show} onChange={() => setShow(!show)} />Show password</label>
         <label>Server address<input type="url" required {...field("url")} /></label>
         <label>Relay pin
           <select {...field("pin")}>{[4, 5, 18, 19, 21, 22, 23].map((p) => <option key={p} value={p}>GPIO {p}</option>)}</select>
         </label>
-        <button className="primary" disabled={!connected}>Save aur check karein</button>
+        <button className="primary" disabled={!connected}>Save and test</button>
       </form>
       <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
       </details>
