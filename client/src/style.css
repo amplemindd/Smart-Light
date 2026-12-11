@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #14213d; color: #eef1f8; }
+main { max-width: 420px; margin: auto; padding: 24px 16px; text-align: center; }
+h2 { font-size: 1.1rem; }
+section { border-top: 1px solid #33426b; margin-top: 24px; text-align: left; }
+input, select, button { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid #52628f; background: #1d2d52; color: inherit; }
+input[type="number"] { width: 100px; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #ffd166; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.bulb { width: 190px; height: 190px; border-radius: 50%; font-size: 2.5rem; font-weight: 700; margin: 16px; transition: 0.3s; }
+.lit .bulb { background: #ffd166; color: #14213d; border-color: #fff3c4; box-shadow: 0 0 70px #ffd166; }
+.error { color: #ff9b9b; }
