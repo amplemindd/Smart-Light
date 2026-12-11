@@ -2,3 +2,4 @@ node_modules/
 client/dist/
 data.json
 .env
+client/package-lock.json
