@@ -1,0 +1,27 @@
+name: Build firmware
+on:
+  push:
+    paths: ["esp32/**", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Compile
+        run: |
+          U=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls $U
+          arduino-cli core install esp32:esp32@3.0.7 --additional-urls $U
+          arduino-cli compile -b esp32:esp32:esp32 --output-dir build esp32/smart_light
+      - name: Save firmware for website
+        run: |
+          mkdir -p client/public
+          cp build/smart_light.ino.merged.bin client/public/firmware.bin
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add client/public/firmware.bin
+          git diff --cached --quiet || (git commit -m "Build firmware" && git push)

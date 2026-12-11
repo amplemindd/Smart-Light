@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Flasher from "./Flasher.jsx";
 
 const MESSAGES = {
   CONNECTING: "WiFi se connect ho raha hai…",
@@ -76,7 +77,7 @@ export default function Setup() {
 
   return (
     <section className="panel">
-      <h2>ESP32 setup</h2>
+      <Flasher />
       <button className="primary" onClick={connect} disabled={connected}>{connected ? "USB connected" : "ESP32 connect karein"}</button>
       <form onSubmit={(e) => { e.preventDefault(); send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), form.key.trim(), form.pin].join("\t")); }}>
         <label>WiFi naam (2.4 GHz)<input list="nets" required {...field("ssid")} /></label>
