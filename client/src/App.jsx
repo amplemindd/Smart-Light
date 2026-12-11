@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Setup from "./Setup.jsx";
 
 export default function App() {
   const [password, setPassword] = useState(localStorage.getItem("pw") || "");
@@ -8,6 +9,7 @@ export default function App() {
   const [minutes, setMinutes] = useState(10);
   const [time, setTime] = useState("18:30");
   const [action, setAction] = useState("on");
+  const [tab, setTab] = useState("control");
 
   const call = useCallback(async (url, method = "GET", body) => {
     try {
@@ -52,14 +54,23 @@ export default function App() {
   return (
     <main className={data.on ? "lit" : ""}>
       <h1>Smart Light</h1>
-      <p>{data.online ? "ESP32 connected hai" : "ESP32 offline hai"}</p>
+      <p className={data.online ? "status online" : "status"}>{data.online ? "ESP32 online hai" : "ESP32 offline hai"}</p>
+      <nav>
+        {[["control", "Control"], ["setup", "WiFi setup"]].map(([id, name]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>
+        ))}
+      </nav>
+      {tab === "setup" ? <Setup /> : (
+      <div className="grid">
+      <div className="panel">
       <button className="bulb" onClick={() => call("/api/light", "POST", { on: !data.on })}>
         {data.on ? "ON" : "OFF"}
       </button>
       <p>Light {data.on ? "band" : "chalu"} karne ke liye tap karein</p>
       <p className="error">{error}</p>
+      </div>
 
-      <section>
+      <section className="panel">
         <h2>Timer</h2>
         <div className="row">
           <input type="number" min="1" max="1440" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
@@ -77,7 +88,7 @@ export default function App() {
         )}
       </section>
 
-      <section>
+      <section className="panel">
         <h2>Roz ka schedule</h2>
         <div className="row">
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -95,6 +106,8 @@ export default function App() {
           </div>
         ))}
       </section>
+      </div>
+      )}
     </main>
   );
 }

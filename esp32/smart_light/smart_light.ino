@@ -1,46 +1,105 @@
+// Isme kuch edit nahi karna. WiFi, key aur pin website se set hote hain.
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <Preferences.h>
 
-const char* ssid = "YOUR_WIFI_NAME";
-const char* pass = "YOUR_WIFI_PASSWORD";
+Preferences prefs;
+WiFiClientSecure secureClient;
+String ssid, pass, url, key;
+int relayPin;
+unsigned long lastPoll = 0;
 
-// Apna GoDaddy domain daalein (https ke saath)
-const char* serverUrl = "https://YOUR-DOMAIN.com/api/device";
-const char* deviceKey = "YOUR_DEVICE_KEY";  // GoDaddy wali DEVICE_KEY
-
-// Aapke code me 5 tha, diagram me 23. Jis pin par IN wire laga hai wahi likhein
-#define RELAY_PIN 5
-
-WiFiClientSecure client;
-HTTPClient http;
-
-void setup() {
-  client.setInsecure();  // encrypted, par server certificate verify nahi hota
-  http.setReuse(true);
-  Serial.begin(115200);
-  digitalWrite(RELAY_PIN, HIGH);  // OFF (active LOW relay)
-  pinMode(RELAY_PIN, OUTPUT);
-  WiFi.begin(ssid, pass);
+void setupRelay(int pin) {
+  relayPin = pin;
+  digitalWrite(pin, HIGH);  // OFF (active LOW relay)
+  pinMode(pin, OUTPUT);
 }
 
-void loop() {
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("WiFi connect ho raha hai...");
-    delay(1000);
-    return;
-  }
+bool poll() {
+  HTTPClient http;
   http.setTimeout(5000);
-  http.begin(client, serverUrl);
-  http.addHeader("x-device-key", deviceKey);
+  String full = url + "/api/device";
+  if (full.startsWith("https")) http.begin(secureClient, full);
+  else http.begin(full);
+  http.addHeader("x-device-key", key);
   int code = http.GET();
   if (code == 200) {
     String state = http.getString();
-    if (state == "1") digitalWrite(RELAY_PIN, LOW);
-    else if (state == "0") digitalWrite(RELAY_PIN, HIGH);
-  } else {
-    Serial.printf("Server error: %d\n", code);
+    if (state == "1") digitalWrite(relayPin, LOW);
+    else if (state == "0") digitalWrite(relayPin, HIGH);
   }
   http.end();
-  delay(2000);
+  return code == 200;
+}
+
+bool joinWifi(const String& name, const String& password) {
+  WiFi.disconnect();
+  delay(200);
+  WiFi.begin(name.c_str(), password.c_str());
+  for (int i = 0; i < 30 && WiFi.status() != WL_CONNECTED; i++) delay(500);
+  return WiFi.status() == WL_CONNECTED;
+}
+
+void handleSerial() {
+  String line = Serial.readStringUntil('\n');
+  line.replace("\r", "");
+
+  if (line == "SCAN") {
+    int n = WiFi.scanNetworks();
+    for (int i = 0; i < n; i++) Serial.println("SL:NET " + WiFi.SSID(i));
+    Serial.println("SL:SCAN_DONE");
+    return;
+  }
+  if (!line.startsWith("CFG\t")) return;
+
+  String part[5];
+  int start = 4;
+  for (int i = 0; i < 5; i++) {
+    int end = line.indexOf('\t', start);
+    if (end < 0) end = line.length();
+    part[i] = line.substring(start, end);
+    start = min((int)line.length(), end + 1);
+  }
+
+  Serial.println("SL:CONNECTING");
+  if (!joinWifi(part[0], part[1])) {
+    Serial.println("SL:WIFI_FAIL");
+    if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());  // purana WiFi
+    return;
+  }
+  Serial.println("SL:WIFI_OK");
+
+  ssid = part[0]; pass = part[1]; url = part[2]; key = part[3];
+  digitalWrite(relayPin, HIGH);
+  setupRelay(part[4].toInt());
+  prefs.putString("ssid", ssid);
+  prefs.putString("pass", pass);
+  prefs.putString("url", url);
+  prefs.putString("key", key);
+  prefs.putInt("pin", relayPin);
+
+  secureClient.stop();
+  Serial.println(poll() ? "SL:SERVER_OK" : "SL:SERVER_FAIL");
+}
+
+void setup() {
+  Serial.begin(115200);
+  prefs.begin("light", false);
+  setupRelay(prefs.getInt("pin", 5));
+  ssid = prefs.getString("ssid", "");
+  pass = prefs.getString("pass", "");
+  url = prefs.getString("url", "");
+  key = prefs.getString("key", "");
+  secureClient.setInsecure();  // encrypted, par certificate verify nahi hota
+  WiFi.mode(WIFI_STA);
+  if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());
+}
+
+void loop() {
+  if (Serial.available()) handleSerial();
+  if (millis() - lastPoll >= 2000 && WiFi.status() == WL_CONNECTED && url.length()) {
+    poll();
+    lastPoll = millis();
+  }
 }
