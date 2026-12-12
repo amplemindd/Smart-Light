@@ -9,7 +9,9 @@ WiFiClientSecure secureClient;
 bool lightOn = false;
 String ssid, pass, url, key;
 int relayPin;
-unsigned long lastPoll = 0;
+unsigned long lastPoll = 0, lastWifiTry = 0;
+int lastCode = 0;
+String rxLine;
 
 void setupRelay(int pin) {
   relayPin = pin;
@@ -29,6 +31,7 @@ bool poll() {
   http.addHeader("x-device-key", key);
   http.addHeader("x-state", lightOn ? "1" : "0");
   int code = http.GET();
+  if (code != lastCode) { lastCode = code; Serial.println("SL:HTTP " + String(code)); }
   if (code == 200) {
     String state = http.getString();
     if (state == "1") { lightOn = true; digitalWrite(relayPin, LOW); }
@@ -46,10 +49,8 @@ bool joinWifi(const String& name, const String& password) {
   return WiFi.status() == WL_CONNECTED;
 }
 
-void handleSerial() {
-  String line = Serial.readStringUntil('\n');
-  line.replace("\r", "");
-
+void handleLine(String line) {
+  if (line == "PING") { Serial.println("SL:READY"); return; }
   if (line == "SCAN") {
     int n = WiFi.scanNetworks();
     for (int i = 0; i < n; i++) Serial.println("SL:NET " + WiFi.SSID(i));
@@ -83,12 +84,22 @@ void handleSerial() {
   prefs.putString("url", url);
   prefs.putString("key", key);
   prefs.putInt("pin", relayPin);
+  Serial.println("SL:SAVED");
 
   secureClient.stop();
   Serial.println(poll() ? "SL:SERVER_OK" : "SL:SERVER_FAIL");
 }
 
+void readSerial() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n') { handleLine(rxLine); rxLine = ""; }
+    else if (c != '\r' && rxLine.length() < 600) rxLine += c;
+  }
+}
+
 void setup() {
+  Serial.setRxBufferSize(1024);
   Serial.begin(115200);
   prefs.begin("light", false);
   setupRelay(prefs.getInt("pin", 5));
@@ -99,11 +110,17 @@ void setup() {
   secureClient.setInsecure();  // encrypted, par certificate verify nahi hota
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
+  WiFi.setAutoReconnect(true);
   if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());
+  Serial.println("SL:READY");
 }
 
 void loop() {
-  if (Serial.available()) handleSerial();
+  readSerial();
+  if (WiFi.status() != WL_CONNECTED && ssid.length() && millis() - lastWifiTry > 15000) {
+    lastWifiTry = millis();
+    WiFi.begin(ssid.c_str(), pass.c_str());
+  }
   if (millis() - lastPoll >= 100 && WiFi.status() == WL_CONNECTED && url.length()) {
     poll();
     lastPoll = millis();

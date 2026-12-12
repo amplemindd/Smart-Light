@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Setup from "./Setup.jsx";
 import Timing from "./Timing.jsx";
 
@@ -9,6 +9,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState("light");
   const [installer, setInstaller] = useState(null);
+  const version = useRef(0);
 
   useEffect(() => {
     const ready = (e) => { e.preventDefault(); setInstaller(e); };
@@ -17,11 +18,13 @@ export default function App() {
   }, []);
 
   const call = useCallback(async (url, method = "GET", body) => {
+    const mine = method === "GET" ? version.current : ++version.current;
     try {
-      const res = await fetch(url, { method, headers: { "x-password": password }, body: body && JSON.stringify(body) });
+      const res = await fetch(url, { method, headers: { "x-password": password, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
       const json = await res.json();
       if (res.status === 401) { setData(null); setPassword(""); }
       if (!res.ok) return setError(json.error);
+      if (mine !== version.current) return;  // purana status jawab, naye click ke baad ignore
       setData(json);
       setError("");
     } catch {
@@ -62,7 +65,7 @@ export default function App() {
       {tab === "code" && <Setup />}
       {tab === "timing" && <Timing data={data} call={call} />}
       {tab === "light" && (
-        <button className="bulb" onClick={() => { const on = !data.on; setData({ ...data, on }); call("/api/light", "POST", { on }); }}>{data.on ? "ON" : "OFF"}</button>
+        <button className="bulb" aria-label={`Light is ${data.on ? "ON" : "OFF"}. Press to turn ${data.on ? "OFF" : "ON"}`} onClick={() => { const on = !data.on; setData({ ...data, on }); call("/api/light", "POST", { on }); }}>{data.on ? "ON" : "OFF"}</button>
       )}
       {tab === "light" && data.online && (
         <p aria-live="polite">{data.applied === (data.on ? "1" : "0")

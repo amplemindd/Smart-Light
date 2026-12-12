@@ -7,6 +7,8 @@ const MESSAGES = {
   WIFI_FAIL: "Could not connect to WiFi. Check the name and password.",
   SERVER_OK: "Connected to the server. You can now control the light from the Light tab.",
   SERVER_FAIL: "Could not connect to the server. Check the server address.",
+  SAVED: "Settings saved on the ESP32. Testing the server…",
+  READY: "ESP32 is ready.",
   SCAN_DONE: "Scan complete. Pick a network from the WiFi name box.",
 };
 
@@ -18,6 +20,7 @@ export default function Setup() {
   const [form, setForm] = useState({ ssid: "", pass: "", url: window.location.origin, pin: "5" });
   const port = useRef(null);
   const reader = useRef(null);
+  const waiting = useRef(false);
 
   const say = (text) => setLog((l) => [...l.slice(-5), text]);
   const field = (name) => ({ value: form[name], onChange: (e) => setForm({ ...form, [name]: e.target.value }) });
@@ -36,6 +39,8 @@ export default function Setup() {
         for (const line of lines.map((l) => l.trim())) {
           if (!line.startsWith("SL:")) continue;
           const [code, ...rest] = line.slice(3).split(" ");
+          waiting.current = false;
+          if (code === "HTTP") { say(`Server replied with code ${rest[0]}${rest[0] === "200" ? " (OK)" : " (problem: check the server address)"}`); continue; }
           if (code === "NET") setNetworks((n) => [...new Set([...n, rest.join(" ")])]);
           else if (MESSAGES[code]) say(MESSAGES[code]);
         }
@@ -56,8 +61,9 @@ export default function Setup() {
       setConnected(true);
       say("ESP32 connected over USB. Wait 2 seconds, then continue.");
       listen();
-    } catch {
-      say("Could not open the USB port. Close Arduino Serial Monitor and try again.");
+      send("PING").catch(() => {});
+    } catch (e) {
+      say("Could not open the USB port (" + (e.message || e) + "). Close Arduino Serial Monitor and other tabs using the ESP32, then try again.");
     }
   }
 
@@ -65,6 +71,24 @@ export default function Setup() {
     const writer = port.current.writable.getWriter();
     await writer.write(new TextEncoder().encode(line + "\n"));
     writer.releaseLock();
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    if (!port.current || !connected) return say("First press the 'Connect ESP32' button and pick the USB port.");
+    if (!form.ssid.trim()) return say("Enter the WiFi name.");
+    if (!/^https?:\/\//.test(form.url)) return say("Server address must start with https://");
+    say("Sending settings to the ESP32…");
+    waiting.current = true;
+    try {
+      await send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), "", form.pin].join("\t"));
+    } catch (err) {
+      waiting.current = false;
+      return say("Could not send over USB: " + (err.message || err));
+    }
+    setTimeout(() => {
+      if (waiting.current) say("No reply from the ESP32. Upload the website code first (above), press the EN/RESET button on the board, then Connect and try again.");
+    }, 40000);
   }
 
   useEffect(() => () => {
@@ -81,17 +105,17 @@ export default function Setup() {
       <details>
       <summary>WiFi settings (only for first-time setup or when changing WiFi)</summary>
       <button className="primary" onClick={connect} disabled={connected}>{connected ? "USB connected" : "Connect ESP32"}</button>
-      <form onSubmit={(e) => { e.preventDefault(); send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), "", form.pin].join("\t")); }}>
-        <label>WiFi name (2.4 GHz)<input list="nets" required {...field("ssid")} /></label>
+      <form noValidate onSubmit={save}>
+        <label>WiFi name (2.4 GHz)<input list="nets" {...field("ssid")} /></label>
         <datalist id="nets">{networks.map((n) => <option key={n} value={n} />)}</datalist>
         <button type="button" disabled={!connected} onClick={() => { say("Scanning for WiFi…"); send("SCAN"); }}>Scan WiFi</button>
         <label>WiFi password<input type={show ? "text" : "password"} {...field("pass")} /></label>
         <label className="check"><input type="checkbox" checked={show} onChange={() => setShow(!show)} />Show password</label>
-        <label>Server address<input type="url" required {...field("url")} /></label>
+        <label>Server address<input type="url" {...field("url")} /></label>
         <label>Relay pin
           <select {...field("pin")}>{[4, 5, 18, 19, 21, 22, 23].map((p) => <option key={p} value={p}>GPIO {p}</option>)}</select>
         </label>
-        <button className="primary" disabled={!connected}>Save and test</button>
+        <button className="primary" type="submit">Save and test</button>
       </form>
       <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
       </details>

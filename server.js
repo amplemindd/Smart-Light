@@ -43,9 +43,9 @@ async function api(req, res, url) {
     lastSeen = Date.now();
     if (req.headers["x-state"] !== undefined) applied = req.headers["x-state"];
     if (req.headers["x-state"] !== (db.on ? "1" : "0")) return reply(res);
-    // State same hai: badlaav tak request rok kar rakho (max 8 sec)
+    // State same hai: badlaav tak request rok kar rakho (max 5 sec)
     const w = { res };
-    w.timeout = setTimeout(() => { waiters = waiters.filter((x) => x !== w); reply(res); }, 8000);
+    w.timeout = setTimeout(() => { waiters = waiters.filter((x) => x !== w); reply(res); }, 5000);
     waiters.push(w);
     return;
   }
