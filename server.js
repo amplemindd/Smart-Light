@@ -25,9 +25,19 @@ function log(text) {
   db.history = [{ t: Date.now(), text }, ...(db.history || [])].slice(0, 40);
 }
 const word = (v) => (v ? "ON" : "OFF");
+function setLight(on) {
+  if (on !== db.on) db.onSince = on ? Date.now() : null;
+  db.on = on;
+}
 
 const status = () => ({ ...db, applied, lastSeen, online: Date.now() - lastSeen < 15000, now: Date.now() });
-const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(t);
+const fullTime = (t) => (t.length === 5 ? t + ":00" : t);
+
+// seconds ya minutes (purane client ke liye) se kul seconds
+const secondsOf = (b) => (b.seconds !== undefined ? Number(b.seconds) : Number(b.minutes) * 60);
+const okSec = (n) => Number.isFinite(n) && n >= 1 && n <= 86400;
+const human = (n) => [[3600, "h"], [60, "min"], [1, "s"]].reduce((o, [u, l]) => { const v = Math.floor(n / u); n -= v * u; return v ? o + (o ? " " : "") + v + " " + l : o; }, "");
 
 function send(res, code, body) {
   res.writeHead(code, { "Content-Type": "application/json" });
@@ -61,22 +71,22 @@ async function api(req, res, url) {
 
   if (route === "GET /api/status") return send(res, 200, status());
   if (route === "POST /api/light") {
-    db.on = body.on === true;
+    setLight(body.on === true);
     db.timer = null;
-    const m = Number(body.minutes);
-    if (db.on && m >= 1 && m <= 1440) {
-      db.timer = { at: Date.now() + m * 60000, on: false };  // auto-off
-      log(`Light turned ON from the app, auto-off in ${m} min`);
+    const sec = secondsOf(body);
+    if (db.on && okSec(sec)) {
+      db.timer = { at: Date.now() + sec * 1000, on: false, total: sec };  // auto-off
+      log(`Light turned ON from the app, auto-off in ${human(sec)}`);
     } else log(`Light turned ${word(db.on)} from the app`);
   } else if (route === "POST /api/timer") {
-    const min = Number(body.minutes);
-    if (body.minutes === 0) { db.timer = null; log("Timer cancelled"); }
-    else if (min >= 1 && min <= 1440) { db.timer = { at: Date.now() + min * 60000, on: body.on === true }; log(`Timer set: light turns ${word(body.on === true)} in ${min} min`); }
-    else return send(res, 400, { error: "Enter 1 to 1440 minutes" });
+    const sec = secondsOf(body);
+    if (body.minutes === 0 || body.seconds === 0) { db.timer = null; log("Timer cancelled"); }
+    else if (okSec(sec)) { db.timer = { at: Date.now() + sec * 1000, on: body.on === true, total: sec }; log(`Timer set: light turns ${word(body.on === true)} in ${human(sec)}`); }
+    else return send(res, 400, { error: "Enter 1 second to 24 hours" });
   } else if (route === "POST /api/schedules") {
     if (!isTime(body.time)) return send(res, 400, { error: "Enter a valid time" });
-    db.schedules.push({ id: Date.now(), time: body.time, on: body.on === true });
-    log(`Daily schedule added: ${word(body.on === true)} at ${body.time}`);
+    db.schedules.push({ id: Date.now(), time: fullTime(body.time), on: body.on === true });
+    log(`Daily schedule added: ${word(body.on === true)} at ${fullTime(body.time)}`);
   } else if (req.method === "DELETE" && url.startsWith("/api/schedules/")) {
     db.schedules = db.schedules.filter((s) => String(s.id) !== url.split("/").pop());
     log("Daily schedule deleted");
@@ -102,18 +112,18 @@ http.createServer((req, res) => {
   });
 }).listen(config.PORT, "0.0.0.0", () => console.log(`Server: http://localhost:${config.PORT}`));
 
-// Timer aur roz ka schedule (India time)
-let lastMinute = "";
+// Timer aur roz ka schedule (India time), har second tak sahi
+let lastSecond = "";
 setInterval(() => {
   if (db.timer && Date.now() >= db.timer.at) {
-    db.on = db.timer.on;
+    setLight(db.timer.on);
     db.timer = null;
     log(`Timer finished: light turned ${word(db.on)}`);
     save();
   }
-  const hm = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  if (hm === lastMinute) return;
-  lastMinute = hm;
-  const due = db.schedules.filter((x) => x.time === hm);
-  if (due.length) { db.on = due[due.length - 1].on; log(`Schedule ran: light turned ${word(db.on)} at ${hm}`); save(); }
-}, 1000);
+  const hms = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  if (hms === lastSecond) return;
+  lastSecond = hms;
+  const due = db.schedules.filter((x) => fullTime(x.time) === hms);
+  if (due.length) { setLight(due[due.length - 1].on); log(`Schedule ran: light turned ${word(db.on)} at ${hms}`); save(); }
+}, 200);

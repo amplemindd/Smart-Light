@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
-// Server ke time ke hisaab se har second chalne wali ghadi
+// Server ke time ke hisaab se chalne wali ghadi (har 250ms update)
 export function useClock(data) {
   const offset = useRef(0);
   const [, tick] = useState(0);
   useEffect(() => { if (data) offset.current = data.now - Date.now(); }, [data]);
   useEffect(() => {
-    const id = setInterval(() => tick((t) => t + 1), 1000);
+    const id = setInterval(() => tick((t) => t + 1), 250);
     return () => clearInterval(id);
   }, []);
   return () => Date.now() + offset.current;
@@ -23,13 +23,26 @@ export function ago(ms) {
   return `${Math.floor(h / 24)} d ago`;
 }
 
+const two = (n) => String(n).padStart(2, "0");
+
 export function countdown(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-  const two = (n) => String(n).padStart(2, "0");
-  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+  return h ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
 }
 
-export function clock12(hm) {
-  const [h, m] = hm.split(":").map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+// 3725 -> "1 h 2 min 5 s"
+export function human(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60);
+  return [h && `${h} h`, m && `${m} min`, (s || (!h && !m)) && `${s} s`].filter(Boolean).join(" ");
+}
+
+export function clock12(t) {
+  const [h, m, s = "00"] = t.split(":");
+  const hh = Number(h);
+  return `${((hh + 11) % 12) + 1}:${m}${s !== "00" ? ":" + s : ""} ${hh < 12 ? "AM" : "PM"}`;
+}
+
+export function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Good night";
 }
