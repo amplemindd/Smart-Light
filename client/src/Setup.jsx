@@ -8,7 +8,7 @@ const MESSAGES = {
   SERVER_OK: "Connected to the server. You can now control the light from the Light tab.",
   SERVER_FAIL: "Could not connect to the server. Check the server address.",
   SAVED: "Settings saved on the ESP32. Testing the server…",
-  READY: "ESP32 is ready.",
+  READY: "ESP32 is ready (new firmware).",
   TEST_DONE: "Test finished. Did the relay click 3 times? If not, choose another GPIO pin and test again.",
   SCAN_DONE: "Scan complete. Pick a network from the WiFi name box.",
 };

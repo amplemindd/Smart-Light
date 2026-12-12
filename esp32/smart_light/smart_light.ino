@@ -50,7 +50,7 @@ bool joinWifi(const String& name, const String& password) {
 }
 
 void handleLine(String line) {
-  if (line == "PING") { Serial.println("SL:READY"); return; }
+  if (line == "PING") { Serial.println("SL:READY v3"); return; }
   if (line.startsWith("TEST\t")) {
     int p = line.substring(5).toInt();
     pinMode(p, OUTPUT);
@@ -114,6 +114,7 @@ void setup() {
   Serial.begin(115200);
   prefs.begin("light", false);
   setupRelay(prefs.getInt("pin", 5));
+  for (int i = 0; i < 2; i++) { digitalWrite(relayPin, LOW); delay(500); digitalWrite(relayPin, HIGH); delay(500); }  // boot par 2 click = naya firmware chal raha hai
   ssid = prefs.getString("ssid", "");
   pass = prefs.getString("pass", "");
   url = prefs.getString("url", "");
@@ -123,7 +124,7 @@ void setup() {
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
   if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());
-  Serial.println("SL:READY");
+  Serial.println("SL:READY v3");
 }
 
 void loop() {
