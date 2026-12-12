@@ -9,6 +9,7 @@ const MESSAGES = {
   SERVER_FAIL: "Could not connect to the server. Check the server address.",
   SAVED: "Settings saved on the ESP32. Testing the server…",
   READY: "ESP32 is ready.",
+  TEST_DONE: "Test finished. Did the relay click 3 times? If not, choose another GPIO pin and test again.",
   SCAN_DONE: "Scan complete. Pick a network from the WiFi name box.",
 };
 
@@ -61,7 +62,8 @@ export default function Setup() {
       setConnected(true);
       say("ESP32 connected over USB. Wait 2 seconds, then continue.");
       listen();
-      send("PING").catch(() => {});
+      // Board USB khulne par reboot hota hai, isliye PING kai baar bhejo
+      [1500, 3000, 5000].forEach((ms) => setTimeout(() => { if (port.current) send("PING").catch(() => {}); }, ms));
     } catch (e) {
       say("Could not open the USB port (" + (e.message || e) + "). Close Arduino Serial Monitor and other tabs using the ESP32, then try again.");
     }
@@ -81,6 +83,7 @@ export default function Setup() {
     say("Sending settings to the ESP32…");
     waiting.current = true;
     try {
+      await send("PING");  // chip jaag raha ho to pehle usse jagao
       await send(["CFG", form.ssid, form.pass, form.url.replace(/\/+$/, ""), "", form.pin].join("\t"));
     } catch (err) {
       waiting.current = false;
@@ -115,6 +118,7 @@ export default function Setup() {
         <label>Relay pin
           <select {...field("pin")}>{[4, 5, 18, 19, 21, 22, 23].map((p) => <option key={p} value={p}>GPIO {p}</option>)}</select>
         </label>
+        <button type="button" onClick={() => { if (!connected) return say("First press 'Connect ESP32'."); say(`Testing GPIO ${form.pin}: the relay should click 3 times…`); send(["TEST", form.pin].join("\t")).catch(() => say("Could not send over USB.")); }}>Test relay on this pin</button>
         <button className="primary" type="submit">Save and test</button>
       </form>
       <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>

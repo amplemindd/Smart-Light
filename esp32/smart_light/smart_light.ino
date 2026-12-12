@@ -51,6 +51,17 @@ bool joinWifi(const String& name, const String& password) {
 
 void handleLine(String line) {
   if (line == "PING") { Serial.println("SL:READY"); return; }
+  if (line.startsWith("TEST\t")) {
+    int p = line.substring(5).toInt();
+    pinMode(p, OUTPUT);
+    for (int i = 0; i < 3; i++) {
+      digitalWrite(p, LOW); delay(700);
+      digitalWrite(p, HIGH); delay(700);
+    }
+    digitalWrite(relayPin, lightOn ? LOW : HIGH);
+    Serial.println("SL:TEST_DONE");
+    return;
+  }
   if (line == "SCAN") {
     int n = WiFi.scanNetworks();
     for (int i = 0; i < n; i++) Serial.println("SL:NET " + WiFi.SSID(i));
