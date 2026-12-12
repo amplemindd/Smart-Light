@@ -6,7 +6,7 @@ const config = require("./config");
 const DATA = path.join(__dirname, "data.json");
 const DIST = path.join(__dirname, "client", "dist");
 
-let db = { on: false, schedules: [], timer: null };
+let db = { on: false, schedules: [], timer: null, history: [] };
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA, "utf8")) }; } catch {}
 let waiters = [];
 function reply(res) {
@@ -21,7 +21,12 @@ function save() {
 let lastSeen = 0;
 let applied = null;  // ESP32 ne relay ki jo state batayi
 
-const status = () => ({ ...db, applied, online: Date.now() - lastSeen < 15000, now: Date.now() });
+function log(text) {
+  db.history = [{ t: Date.now(), text }, ...(db.history || [])].slice(0, 40);
+}
+const word = (v) => (v ? "ON" : "OFF");
+
+const status = () => ({ ...db, applied, lastSeen, online: Date.now() - lastSeen < 15000, now: Date.now() });
 const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 function send(res, code, body) {
@@ -58,16 +63,25 @@ async function api(req, res, url) {
   if (route === "POST /api/light") {
     db.on = body.on === true;
     db.timer = null;
+    const m = Number(body.minutes);
+    if (db.on && m >= 1 && m <= 1440) {
+      db.timer = { at: Date.now() + m * 60000, on: false };  // auto-off
+      log(`Light turned ON from the app, auto-off in ${m} min`);
+    } else log(`Light turned ${word(db.on)} from the app`);
   } else if (route === "POST /api/timer") {
     const min = Number(body.minutes);
-    if (body.minutes === 0) db.timer = null;
-    else if (min >= 1 && min <= 1440) db.timer = { at: Date.now() + min * 60000, on: body.on === true };
-    else return send(res, 400, { error: "1 se 1440 minute daalein" });
+    if (body.minutes === 0) { db.timer = null; log("Timer cancelled"); }
+    else if (min >= 1 && min <= 1440) { db.timer = { at: Date.now() + min * 60000, on: body.on === true }; log(`Timer set: light turns ${word(body.on === true)} in ${min} min`); }
+    else return send(res, 400, { error: "Enter 1 to 1440 minutes" });
   } else if (route === "POST /api/schedules") {
-    if (!isTime(body.time)) return send(res, 400, { error: "Time sahi daalein" });
+    if (!isTime(body.time)) return send(res, 400, { error: "Enter a valid time" });
     db.schedules.push({ id: Date.now(), time: body.time, on: body.on === true });
+    log(`Daily schedule added: ${word(body.on === true)} at ${body.time}`);
   } else if (req.method === "DELETE" && url.startsWith("/api/schedules/")) {
     db.schedules = db.schedules.filter((s) => String(s.id) !== url.split("/").pop());
+    log("Daily schedule deleted");
+  } else if (route === "POST /api/history/clear") {
+    db.history = [];
   } else return send(res, 404, { error: "Not found" });
 
   save();
@@ -94,11 +108,12 @@ setInterval(() => {
   if (db.timer && Date.now() >= db.timer.at) {
     db.on = db.timer.on;
     db.timer = null;
+    log(`Timer finished: light turned ${word(db.on)}`);
     save();
   }
   const hm = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   if (hm === lastMinute) return;
   lastMinute = hm;
   const due = db.schedules.filter((x) => x.time === hm);
-  if (due.length) { db.on = due[due.length - 1].on; save(); }
+  if (due.length) { db.on = due[due.length - 1].on; log(`Schedule ran: light turned ${word(db.on)} at ${hm}`); save(); }
 }, 1000);
