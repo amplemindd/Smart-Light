@@ -19,8 +19,9 @@ function save() {
   waiters.splice(0).forEach((w) => { clearTimeout(w.timeout); reply(w.res); });
 }
 let lastSeen = 0;
+let applied = null;  // ESP32 ne relay ki jo state batayi
 
-const status = () => ({ ...db, online: Date.now() - lastSeen < 15000, now: Date.now() });
+const status = () => ({ ...db, applied, online: Date.now() - lastSeen < 15000, now: Date.now() });
 const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 
 function send(res, code, body) {
@@ -37,17 +38,18 @@ function readBody(req) {
 }
 
 async function api(req, res, url) {
-  // The ESP32 polls here for the current state
+  // ESP32 yahan se har second state leta hai
   if (url === "/api/device") {
     lastSeen = Date.now();
+    if (req.headers["x-state"] !== undefined) applied = req.headers["x-state"];
     if (req.headers["x-state"] !== (db.on ? "1" : "0")) return reply(res);
-    // State unchanged: hold the request until it changes (max 8 sec)
+    // State same hai: badlaav tak request rok kar rakho (max 8 sec)
     const w = { res };
     w.timeout = setTimeout(() => { waiters = waiters.filter((x) => x !== w); reply(res); }, 8000);
     waiters.push(w);
     return;
   }
-  if (req.headers["x-password"] !== config.PASSWORD) return send(res, 401, { error: "Incorrect password" });
+  if (req.headers["x-password"] !== config.PASSWORD) return send(res, 401, { error: "Galat password" });
 
   const route = req.method + " " + url;
   const body = req.method === "POST" ? await readBody(req) : {};
@@ -60,9 +62,9 @@ async function api(req, res, url) {
     const min = Number(body.minutes);
     if (body.minutes === 0) db.timer = null;
     else if (min >= 1 && min <= 1440) db.timer = { at: Date.now() + min * 60000, on: body.on === true };
-    else return send(res, 400, { error: "Enter 1 to 1440 minutes" });
+    else return send(res, 400, { error: "1 se 1440 minute daalein" });
   } else if (route === "POST /api/schedules") {
-    if (!isTime(body.time)) return send(res, 400, { error: "Enter a valid time" });
+    if (!isTime(body.time)) return send(res, 400, { error: "Time sahi daalein" });
     db.schedules.push({ id: Date.now(), time: body.time, on: body.on === true });
   } else if (req.method === "DELETE" && url.startsWith("/api/schedules/")) {
     db.schedules = db.schedules.filter((s) => String(s.id) !== url.split("/").pop());
@@ -80,13 +82,13 @@ http.createServer((req, res) => {
   let file = path.join(DIST, url === "/" ? "index.html" : url);
   if (!file.startsWith(DIST + path.sep)) file = path.join(DIST, "index.html");
   fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); return res.end("Not found. Run 'npm run build' first."); }
+    if (err) { res.writeHead(404); return res.end("Not found. Pehle 'npm run build' chalayein."); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
     res.end(data);
   });
 }).listen(config.PORT, "0.0.0.0", () => console.log(`Server: http://localhost:${config.PORT}`));
 
-// Timer and daily schedule (India time)
+// Timer aur roz ka schedule (India time)
 let lastMinute = "";
 setInterval(() => {
   if (db.timer && Date.now() >= db.timer.at) {

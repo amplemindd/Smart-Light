@@ -25,7 +25,7 @@ export default function App() {
       setData(json);
       setError("");
     } catch {
-      setError("Cannot connect to the server");
+      setError("Server se connection nahi ho raha");
     }
   }, [password]);
 
@@ -53,9 +53,9 @@ export default function App() {
   return (
     <main className={data.on ? "lit" : ""}>
       <h1>Smart Light</h1>
-      <p className={data.online ? "status online" : "status"}>{data.online ? "ESP32 is online" : "ESP32 is offline"}</p>
+      <p className={data.online ? "status online" : "status"}>{data.online ? "ESP32 online hai" : "ESP32 offline hai"}</p>
       <nav>
-        {[["light", "Light"], ["timing", "Timing"], ["code", "Update code"]].map(([id, name]) => (
+        {[["light", "Light"], ["timing", "Timing"], ["code", "Code badlein"]].map(([id, name]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>
         ))}
       </nav>
@@ -64,8 +64,13 @@ export default function App() {
       {tab === "light" && (
         <button className="bulb" onClick={() => { const on = !data.on; setData({ ...data, on }); call("/api/light", "POST", { on }); }}>{data.on ? "ON" : "OFF"}</button>
       )}
+      {tab === "light" && data.online && (
+        <p aria-live="polite">{data.applied === (data.on ? "1" : "0")
+          ? `ESP32 ne confirm kiya: relay ${data.on ? "ON" : "OFF"}`
+          : "ESP32 ko command bhej raha hai…"}</p>
+      )}
       <p className="error">{error}</p>
-      {installer && <button className="primary" onClick={() => { installer.prompt(); setInstaller(null); }}>Install app</button>}
+      {installer && <button className="primary" onClick={() => { installer.prompt(); setInstaller(null); }}>App install karein</button>}
     </main>
   );
 }
