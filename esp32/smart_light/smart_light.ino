@@ -1,4 +1,4 @@
-// Nothing to edit here. WiFi, key and pin are set from the website.
+// Isme kuch edit nahi karna. WiFi, key aur pin website se set hote hain.
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -6,31 +6,33 @@
 
 Preferences prefs;
 WiFiClientSecure secureClient;
-HTTPClient http;  // global: keeps the connection open
+bool lightOn = false;
 String ssid, pass, url, key;
 int relayPin;
 unsigned long lastPoll = 0;
 
 void setupRelay(int pin) {
   relayPin = pin;
+  lightOn = false;
   digitalWrite(pin, HIGH);  // OFF (active LOW relay)
   pinMode(pin, OUTPUT);
   digitalWrite(pin, HIGH);
 }
 
 bool poll() {
-  http.setReuse(true);
-  http.setTimeout(12000);
+  HTTPClient http;
+  http.setReuse(false);
+  http.setTimeout(15000);
   String full = url + "/api/device";
   if (full.startsWith("https")) http.begin(secureClient, full);
   else http.begin(full);
   http.addHeader("x-device-key", key);
-  http.addHeader("x-state", digitalRead(relayPin) == LOW ? "1" : "0");
+  http.addHeader("x-state", lightOn ? "1" : "0");
   int code = http.GET();
   if (code == 200) {
     String state = http.getString();
-    if (state == "1") digitalWrite(relayPin, LOW);
-    else if (state == "0") digitalWrite(relayPin, HIGH);
+    if (state == "1") { lightOn = true; digitalWrite(relayPin, LOW); }
+    else if (state == "0") { lightOn = false; digitalWrite(relayPin, HIGH); }
   }
   http.end();
   return code == 200;
@@ -68,7 +70,7 @@ void handleSerial() {
   Serial.println("SL:CONNECTING");
   if (!joinWifi(part[0], part[1])) {
     Serial.println("SL:WIFI_FAIL");
-    if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());  // previous WiFi
+    if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());  // purana WiFi
     return;
   }
   Serial.println("SL:WIFI_OK");
@@ -82,7 +84,6 @@ void handleSerial() {
   prefs.putString("key", key);
   prefs.putInt("pin", relayPin);
 
-  http.end();
   secureClient.stop();
   Serial.println(poll() ? "SL:SERVER_OK" : "SL:SERVER_FAIL");
 }
@@ -95,7 +96,7 @@ void setup() {
   pass = prefs.getString("pass", "");
   url = prefs.getString("url", "");
   key = prefs.getString("key", "");
-  secureClient.setInsecure();  // encrypted, but the certificate is not verified
+  secureClient.setInsecure();  // encrypted, par certificate verify nahi hota
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   if (ssid.length()) WiFi.begin(ssid.c_str(), pass.c_str());
